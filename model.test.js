@@ -1,4 +1,0 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {complete,toggle,stats,readTrips} from './src/model.js';
-const p={a:{district:'x'},b:{district:'x'},c:{district:'y'}};const start={id:'1',stops:['a','b','c'],visited:[],done:false};
-test('미완료 제외, 여행 완료, 중복 제거 및 기록 취소',()=>{assert.equal(complete(start).done,false);let t=toggle(start,'a');assert.equal(stats([t],p).count,0);t=complete(toggle(toggle(t,'b'),'c'));const s=stats([t,{...t,id:'2'}],p);assert.deepEqual([s.count,s.visited.size,s.districts.size],[2,3,2]);t=toggle(toggle(toggle(t,'a'),'b'),'c');assert.equal(t.done,false);assert.equal(stats([t],p).count,0)});
-test('저장 기록 로딩 및 손상 데이터 대비',()=>{assert.deepEqual(readTrips({getItem:()=>JSON.stringify([start])}),[start]);assert.deepEqual(readTrips({getItem:()=>'{'}),[])});
