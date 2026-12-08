@@ -360,9 +360,16 @@ function setMapLevel(level) {
   renderMap();
 }
 
+function isStampEarned(stats, groupIndex, index) {
+  return groupIndex === 0 && index < Math.min(stats.places, 6) || groupIndex > 0 && stats.regions >= groupIndex + index;
+}
+
+const totalStamps = stampGroups.reduce((count, group) => count + group.entries.length, 0);
+
 function renderStats() {
   const stats = getStats();
-  const estimatedStamps = Math.min(32, stats.places);
+  const earnedStamps = stampGroups.reduce((count, group, groupIndex) =>
+    count + group.entries.filter((_, index) => isStampEarned(stats, groupIndex, index)).length, 0);
   const currentLP = stats.lp.toLocaleString('ko-KR');
   document.getElementById('summary-regions').textContent = `${stats.regions}곳`;
   document.getElementById('total-lp').textContent = `${currentLP} LP`;
@@ -371,14 +378,15 @@ function renderStats() {
   document.getElementById('province-count').innerHTML = `${stats.provinces}<small>/${provinces.length}</small>`;
   document.getElementById('trip-count').innerHTML = `${stats.trips}<small>번</small>`;
   document.getElementById('place-count').innerHTML = `${stats.places}<small>곳</small>`;
-  document.getElementById('stamp-count').innerHTML = `${estimatedStamps}<small>/32</small>`;
+  document.getElementById('stamp-count').innerHTML = `${earnedStamps}<small>/${totalStamps}</small>`;
   const ladderLP = document.getElementById('ladder-lp');
   ladderLP.innerHTML = `${currentLP} <small>LP</small>`;
   document.getElementById('passport-tier').textContent = document.getElementById('ladder-tier').textContent.trim();
   document.getElementById('passport-lp').textContent = ladderLP.textContent.trim();
   document.getElementById('lp-place-count').textContent = stats.places;
   document.getElementById('lp-place-value').textContent = stats.lp;
-  document.getElementById('passport-stamp-count').textContent = estimatedStamps;
+  document.getElementById('passport-stamp-total').textContent = totalStamps;
+  document.getElementById('passport-stamp-count').textContent = earnedStamps;
   document.getElementById('passport-regions').textContent = `${stats.regions}개 시·군·구`;
 }
 
@@ -393,11 +401,11 @@ function renderRecentPlaces() {
 }
 
 function renderStampGroups() {
-  const earnedCount = Math.min(getStats().places, 6);
+  const stats = getStats();
   document.getElementById('stamp-groups').innerHTML = stampGroups.map((group, groupIndex) => `
     <section class="stamp-group"><h3>${group.title}</h3><div class="stamp-items">${group.entries.map(([name, icon], index) => {
-      const earned = groupIndex === 0 && index < earnedCount || groupIndex > 0 && getStats().regions >= groupIndex + index;
-      const progress = earned ? '받음' : `${Math.max(1, 3 - getStats().places)}곳 남음`;
+      const earned = isStampEarned(stats, groupIndex, index);
+      const progress = earned ? '받음' : `${(groupIndex === 0 ? index + 1 - stats.places : groupIndex + index - stats.regions)}${groupIndex === 0 ? "개 장소" : "개 지역"} 남음`;
       return `<article class="collection-item ${earned ? 'earned' : ''}"><span class="collection-seal">${icon}</span><strong>${name}</strong><small>${progress}</small></article>`;
     }).join('')}</div></section>
   `).join('');
@@ -479,7 +487,43 @@ function getDateLabel(dateString) {
   });
 }
 
-function buildSchedule() {
+const scheduleKey = 'baldogjang.schedule.v1';
+
+function storeSchedule(plan) {
+  try {
+    if (plan) localStorage.setItem(scheduleKey, JSON.stringify(plan));
+    else localStorage.removeItem(scheduleKey);
+  } catch {
+    showToast('브라우저 저장소에 일정을 반영하지 못했어요.');
+  }
+}
+
+function restoreSchedule() {
+  let plan;
+  try { plan = JSON.parse(localStorage.getItem(scheduleKey)); } catch { return; }
+  if (!plan || ![1, 2, 3].includes(plan.days) || !['자동차', '대중교통'].includes(plan.transport)
+      || typeof plan.origin !== 'string' || !plan.origin.trim() || typeof plan.date !== 'string'
+      || !/^\d{4}-\d{2}-\d{2}$/.test(plan.date) || !Array.isArray(plan.ids)) return;
+  const available = new Set(getSearchablePlaces().map((place) => place.id));
+  const ids = [...new Set(plan.ids.filter((id) => available.has(id)))].slice(0, 12);
+  if (!ids.length) return;
+  const dateInput = document.getElementById('schedule-date');
+  dateInput.value = plan.date;
+  if (!dateInput.value) { dateInput.value = localDateString(); return; }
+  document.getElementById('schedule-origin').value = plan.origin;
+  selectedScheduleDays = plan.days;
+  selectedTransport = plan.transport;
+  selectedSchedulePlaces = ids;
+  document.querySelectorAll('[data-schedule-days]').forEach((button) => {
+    button.classList.toggle('selected', Number(button.dataset.scheduleDays) === plan.days);
+  });
+  document.querySelectorAll('[data-transport]').forEach((button) => {
+    button.classList.toggle('selected', button.dataset.transport === plan.transport);
+  });
+  buildSchedule(false);
+}
+
+function buildSchedule(save = true) {
   if (!selectedSchedulePlaces.length) {
     showToast('일정에 담을 장소를 하나 이상 선택해 주세요.');
     return false;
@@ -492,6 +536,7 @@ function buildSchedule() {
   }
   const days = selectedScheduleDays;
   const selectedPlaces = selectedSchedulePlaces.map((id) => getSearchablePlaces().find((place) => place.id === id)).filter(Boolean);
+  if (!selectedPlaces.length) return false;
   const perDay = Math.ceil(selectedPlaces.length / days);
   const groups = Array.from({ length: days }, (_, day) => selectedPlaces.slice(day * perDay, (day + 1) * perDay));
   const transport = selectedTransport === '자동차' ? '차로 이동' : '대중교통으로 이동';
@@ -511,6 +556,8 @@ function buildSchedule() {
     }).join('')}
     <p class="schedule-disclaimer">장소별 운영 시간과 이동 시간은 방문 전에 한 번 더 확인해 주세요.</p>
   `;
+  if (save) storeSchedule({ date, origin, days, transport: selectedTransport, ids: selectedPlaces.map((place) => place.id) });
+  renderMap();
   return true;
 }
 
@@ -1154,6 +1201,8 @@ document.getElementById('schedule-form').addEventListener('submit', (event) => {
 });
 document.getElementById('clear-schedule').addEventListener('click', () => {
   selectedSchedulePlaces = [];
+  storeSchedule(null);
+  renderMap();
   renderScheduleOptions();
   document.getElementById('schedule-result').innerHTML = '<p class="empty-state">왼쪽에서 장소를 선택하고<br>일정 만들기를 눌러 주세요.</p>';
 });
@@ -1216,6 +1265,7 @@ Promise.all([
     regionsById = Object.fromEntries(regions.map((region) => [region.id, region]));
     provincesById = Object.fromEntries(provinces.map((province) => [province.id, province]));
     renderProvinceOptions();
+    restoreSchedule();
     renderScheduleOptions();
     render();
     if (document.getElementById('map-page').classList.contains('active')) {
