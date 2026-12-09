@@ -624,3 +624,16 @@ h1, .section-title, .page-intro h1, .tier-panel h2 { font-family: 'Black Han San
   .method-icon { width: 38px; height: 38px; }
   .stamp-method > b { display: none; }
 }
+
+.map-source-wrap { min-width: 0; }
+.map-source-wrap .map-attribution { padding: 8px 4px 0; }
+
+/* Keep the desktop map at its original height, with attribution below it. */
+@media (width > 1100px) {
+  .map-full-layout { height: auto; }
+  .map-source-wrap > .full-map-canvas { height: calc(100vh - 135px); min-height: 620px; }
+}
+
+/* Highlight the actual region boundary instead of a mouse focus rectangle. */
+:is(#map, #map-large) path.leaflet-interactive:focus:not(:focus-visible) { outline: none; }
+:is(#map, #map-large) path.leaflet-interactive:is(:hover, :focus) { stroke: #252525; stroke-width: 2.5; }
