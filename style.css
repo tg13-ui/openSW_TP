@@ -627,3 +627,9 @@ h1, .section-title, .page-intro h1, .tier-panel h2 { font-family: 'Black Han San
 
 .map-source-wrap { min-width: 0; }
 .map-source-wrap .map-attribution { padding: 8px 4px 0; }
+
+/* Keep the desktop map at its original height, with attribution below it. */
+@media (width > 1100px) {
+  .map-full-layout { height: auto; }
+  .map-source-wrap > .full-map-canvas { height: calc(100vh - 135px); min-height: 620px; }
+}
