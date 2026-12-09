@@ -633,3 +633,7 @@ h1, .section-title, .page-intro h1, .tier-panel h2 { font-family: 'Black Han San
   .map-full-layout { height: auto; }
   .map-source-wrap > .full-map-canvas { height: calc(100vh - 135px); min-height: 620px; }
 }
+
+/* Highlight the actual region boundary instead of a mouse focus rectangle. */
+:is(#map, #map-large) path.leaflet-interactive:focus:not(:focus-visible) { outline: none; }
+:is(#map, #map-large) path.leaflet-interactive:is(:hover, :focus) { stroke: #252525; stroke-width: 2.5; }
